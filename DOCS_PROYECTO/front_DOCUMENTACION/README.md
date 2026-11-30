@@ -43,7 +43,7 @@ La tabla siguiente refleja `AppRoutes.tsx` (no una propuesta de navegación):
 
 ## Funcionalidades de interfaz documentadas
 
-- **Registro de mascotas:** el selector muestra **Caninos** y **Felinos** y carga razas dinámicas ordenadas por especie. Si el proveedor no está disponible, ofrece el catálogo local y permite continuar; **Otros** abre el campo «Especifica la raza de tu mascota». Cambiar de especie limpia la raza anterior. El formulario guarda el nombre de raza recibido o personalizado y mantiene el reinicio de campos que ya ocurre tras un alta exitosa.
+- **Registro de mascotas:** el selector muestra **Caninos** y **Felinos**, carga el catálogo de la especie y permite filtrar las razas por texto con un campo accesible que anuncia resultados y ausencia de coincidencias. El backend obtiene perros de Dog API (incluidas todas sus páginas) y gatos de Cat Fact; normaliza, deduplica y ordena los nombres. Si falla una API, ofrece el catálogo local y permite continuar; **Otros** abre el campo «Especifica la raza de tu mascota». Cambiar de especie limpia la selección y la búsqueda. El formulario guarda `raza_nombre` recibido o personalizado y reinicia campos después de un alta exitosa.
 - **Límite de mascotas:** hasta cinco por usuario; la sexta se rechaza en backend con `409` y `MASCOTAS_LIMITE_ALCANZADO`. El frontend presenta el estado ilustrado descrito en [Límite de mascotas](LIMITE_MASCOTAS.md).
 - **Historias del propietario:** `HistoriaClinicaMascota` ofrece consulta de solo lectura por mascota y filtro por año/mes disponibles. El backend comprueba propiedad y devuelve un 404 genérico para mascotas ajenas. Detalle en [Historia clínica del propietario](HISTORIA_CLINICA_PROPIETARIO.md).
 - **Retroalimentación visual:** escenas/esqueletos de carga, vacíos con acción, errores con reintento y guardado; el mapa vigente está en [Estados de interfaz](../ESTADOS_DE_INTERFAZ.md).
@@ -72,7 +72,7 @@ Scripts declarados en `front/package.json`:
 | `lint` | `eslint .` | Análisis estático ESLint |
 | `type-check` | `tsc --noEmit --project tsconfig.json` | Comprobación TypeScript |
 
-No hay script de test automatizado de frontend ni E2E declarado en ese manifiesto. La última auditoría disponible (25/11/2026) registra build correcto, lint frontend 0 errores/0 advertencias y 8 vulnerabilidades de npm ci en el proyecto (4 moderadas/4 altas); consulta [el informe](../auditorias_de_cambios_y_pruebas/AUDITORIA_2026-11-25_CIERRE_LISTA_CHEQUEO_T4.md) y la [lista de pendientes manuales](../sustentacion_DOCUMENTACION/00_CIERRE_T4_PENDIENTES_MANUALES.md). No se ejecutó nada nuevo para esta guía.
+No hay script de tests automatizados de frontend ni E2E declarado en ese manifiesto. En la actualización del 30/11, `npm run build` y `npm run lint` finalizaron correctamente; esto no equivale a una prueba visual ni E2E. La suite general backend documentada el 27/11 fue 416/417, con 1 fallo, y no debe presentarse como completamente aprobada. Consulta la [auditoría de esta actualización](../auditorias_de_cambios_y_pruebas/AUDITORIA_2026-11-30_SELECTOR_RAZAS_Y_FECHA_DEMO.md) y la [lista de pendientes manuales](../sustentacion_DOCUMENTACION/00_CIERRE_T4_PENDIENTES_MANUALES.md).
 
 ## Enlaces del proyecto
 

@@ -8,7 +8,7 @@ Esta carpeta reúne la estrategia de pruebas y las instrucciones para ejecutar l
 | [Plan Maestro de Pruebas PDF](PLAN_MAESTRO_DE_PRUEBAS.pdf) | Copia de lectura del plan; prevalece el Markdown como fuente editable. |
 | [Matriz de casos PMP v1.2](Matriz_Casos_de_Prueba_PMP_v1.2.xlsx) | 78 casos planificados, exclusiones, trazabilidad, preparación y formatos de registro; no contiene ejecuciones nuevas. |
 | [Ejecución de pruebas](EJECUCION.md) | Cómo ejecutar unitarias e integración con Docker o PostgreSQL local, con advertencias para proteger la base de datos. |
-| [Seed demo del 27 de noviembre](SEED_DEMO_27_NOVIEMBRE.md) | Preparación, recorrido manual y conteos esperados para la demostración integrada. |
+| [Seed demo del 8 de diciembre](SEED_DEMO_27_NOVIEMBRE.md) | Preparación, recorrido manual, conteos esperados y separación entre seed modificado y traslado pendiente de Render. |
 
 ## Resumen actual
 
@@ -17,6 +17,6 @@ Esta carpeta reúne la estrategia de pruebas y las instrucciones para ejecutar l
 - **Falta formalizar o implementar:** pruebas automatizadas de frontend, E2E de sistema, aceptación, pruebas dirigidas por IA como proceso supervisado, rendimiento/carga/estrés, compatibilidad y protocolo de usabilidad.
 - **Seguridad:** hay pruebas focalizadas en backend, pero no equivalen a una auditoría completa ni a una prueba de penetración.
 
-No se afirma que una prueba esté aprobada solo porque aparece código: para la última ejecución consulta/añade un reporte fechado siguiendo [`EJECUCION.md`](EJECUCION.md).
+No se afirma que una prueba esté aprobada solo porque aparece código: para cada ejecución consulta o añade un reporte fechado siguiendo [`EJECUCION.md`](EJECUCION.md).
 
-**Estado de esta documentación:** los 78 casos del PMP son planificación, no ejecuciones. Los 140 casos manuales reportados sin IDs/pasos fuente se conservan como brecha; esta matriz no los reemplaza. El pase local actual consignado en el [informe de verificación](../sustentacion_DOCUMENTACION/D4_DOCUMENTACION_Y_CALIDAD/INFORME_FINAL_VERIFICACION_CALIDAD.md) reporta 410/410 en 31 archivos, build correcto, lint frontend 0/0 y backend 0 errores/4 advertencias; no se calculó cobertura. La suite no se reejecutó al hacer esta edición documental y sus resultados no acreditan los casos nuevos del PMP.
+**Estado de evidencia:** la suite general local más reciente documentada (27/11/2026) ejecutó 32 archivos: **416/417 pruebas pasaron y 1 falló** en `mascotas.test.js`; no debe declararse totalmente aprobada. En la actualización del 30/11, la prueba unitaria enfocada del servicio de razas pasó **6/6** mediante una configuración temporal sin setup PostgreSQL; el build y lint frontend pasaron y ESLint en los dos archivos backend modificados pasó. La ejecución normal de Vitest se bloqueó antes de la suite porque PostgreSQL no estaba disponible en `localhost:5432`; no se ejecutó la suite general ni se midió cobertura. Los resultados completos y el bloqueo de acceso a Render están en la [auditoría fechada del 30/11](../auditorias_de_cambios_y_pruebas/AUDITORIA_2026-11-30_SELECTOR_RAZAS_Y_FECHA_DEMO.md). Los 78 casos del PMP son planificación, no ejecuciones. Los 140 casos manuales reportados sin IDs/pasos fuente se conservan como brecha; esta matriz no los reemplaza.

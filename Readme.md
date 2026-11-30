@@ -24,7 +24,7 @@ El proyecto se mantiene en desarrollo. La configuración de Compose y las guías
 
 ## Funciones y roles
 
-- **Propietario (`usuario`):** consulta su panel, registra hasta cinco mascotas, solicita citas y consulta la historia clínica de sus mascotas. La historia se filtra por año y mes disponibles.
+- **Propietario (`usuario`):** consulta su panel, registra hasta cinco mascotas con un selector de raza buscable por especie, solicita citas y consulta la historia clínica de sus mascotas. La historia se filtra por año y mes disponibles.
 - **Especialista (`especialista`):** consulta sus citas asignadas, actualiza el estado de atención, registra o edita la historia clínica de una cita atendida y consulta notificaciones in-app.
 - **Recepción (`recepcionista`):** gestiona disponibilidad y agenda de citas de recepción.
 - **Administración (`admin`):** administra disponibilidad, citas, usuarios/personal y su panel.
@@ -70,7 +70,7 @@ Para la documentación específica de seguridad y mensajes por rol, consulta [Ar
 - `.agents/`: reglas, skills y workflows de continuidad del repositorio.
 - `docker-compose.yml`: `db` (PostgreSQL), `backend` y `frontend` (Nginx con proxy hacia la API). El Compose exige configurar `DB_PASSWORD` y `JWT_SECRET`; los valores locales de puerto y CORS están declarados en el propio archivo.
 
-En desarrollo local sin Docker, Vite suele servir el frontend en `http://localhost:5173` y la API en `http://localhost:3000`; con Docker Compose, el frontend se publica en el puerto `APP_PORT` (por defecto `8080`). Sigue [Arranque](DOCS_PROYECTO/arranque.md) y verifica las variables requeridas antes de iniciar. El checkout incluye `back/.env.example`; `API_NINJAS_KEY` es opcional y se configura solo en el entorno del backend (o en el `.env` raíz usado por Compose), nunca en el bundle del frontend. Mantén los archivos `.env` locales fuera de Git.
+En desarrollo local sin Docker, Vite suele servir el frontend en `http://localhost:5173` y la API en `http://localhost:3000`; con Docker Compose, el frontend se publica en el puerto `APP_PORT` (por defecto `8080`). Sigue [Arranque](DOCS_PROYECTO/arranque.md) y verifica las variables requeridas antes de iniciar. El catálogo usa Dog API para perros y Cat Fact para gatos, sin clave; si una API falla, el backend ofrece un respaldo local. Mantén los archivos `.env` locales fuera de Git.
 
 ## Scripts disponibles
 
@@ -93,14 +93,14 @@ No hay script de pruebas frontend ni E2E definido en `front/package.json`.
 
 ## Estado de validación documentado
 
-El informe más reciente de cierre disponible es [la auditoría del 25/11/2026](DOCS_PROYECTO/auditorias_de_cambios_y_pruebas/AUDITORIA_2026-11-25_CIERRE_LISTA_CHEQUEO_T4.md). Registra:
+La [auditoría del 30/11/2026](DOCS_PROYECTO/auditorias_de_cambios_y_pruebas/AUDITORIA_2026-11-30_SELECTOR_RAZAS_Y_FECHA_DEMO.md) registra los cambios y las validaciones de esta actualización. La última suite general documentada antes de este pase es del 27/11: **416/417 pruebas pasaron y 1 falló**, por lo que no se declara completamente aprobada. Las cifras de 410/410, el build y el lint del 25/11 que siguen abajo son solo antecedentes de esa auditoría de cierre:
 
-- Backend: **410/410 pruebas en 31 archivos**.
-- Build frontend: correcto.
-- ESLint: frontend **0 errores/0 advertencias**; backend **0 errores/4 advertencias**.
-- `npm ci`: **8 vulnerabilidades** reportadas (4 moderadas y 4 altas), pendientes de resolución o justificación.
+- Backend: **410/410 pruebas en 31 archivos** (corte 25/11).
+- Build frontend: correcto (corte 25/11).
+- ESLint: frontend **0 errores/0 advertencias**; backend **0 errores/4 advertencias** (corte 25/11).
+- `npm ci`: **8 vulnerabilidades** reportadas (4 moderadas y 4 altas), pendientes de resolución o justificación en aquel corte.
 - En el árbol actual hay seis directorios de migración Prisma, incluido `0_init`; el informe advierte que `prisma migrate deploy` no se ejecutó en aquella validación.
-- No se acreditan una ejecución remota de CI, despliegue a producción, pruebas E2E ni una nueva ejecución de backup/restore en ese informe. La auditoría describe un ensayo local previo de backup/restore; no se presenta aquí como repetido.
+- No se acreditan una ejecución remota de CI, pruebas E2E ni una nueva ejecución de backup/restore. La auditoría describe un ensayo local previo de backup/restore; no se presenta aquí como repetido.
 
 La configuración de CI en el repositorio y los scripts/guías operativas no demuestran que esas tareas se hayan ejecutado en un servicio remoto o en producción. Para alcance y precauciones de QA consulta [Ejecución](DOCS_PROYECTO/test_DOCUMENTACION/EJECUCION.md) y el [Plan Maestro de Pruebas](DOCS_PROYECTO/test_DOCUMENTACION/PLAN_MAESTRO_DE_PRUEBAS.md).
 

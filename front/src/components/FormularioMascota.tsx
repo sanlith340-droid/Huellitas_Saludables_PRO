@@ -13,6 +13,13 @@ import {
 
 const VALOR_OTROS = "__otros__";
 
+function claveBusquedaRaza(nombre: string): string {
+  return nombre
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("es");
+}
+
 const ESTADO_INICIAL = {
   nombre: "",
   fecha_nacimiento: "",
@@ -29,6 +36,7 @@ function FormularioMascota({ onMascotaRegistrada = null }) {
   const [catalogoRespaldo, setCatalogoRespaldo] = useState(false);
   const [errorRazas, setErrorRazas] = useState("");
   const [intentoCarga, setIntentoCarga] = useState(0);
+  const [busquedaRaza, setBusquedaRaza] = useState("");
   const [mensaje, setMensaje] = useState("");
   const [error, setError] = useState("");
   const [limiteAlcanzado, setLimiteAlcanzado] = useState(false);
@@ -44,7 +52,7 @@ function FormularioMascota({ onMascotaRegistrada = null }) {
       setErrorRazas("");
       setCatalogoRespaldo(false);
       try {
-        const response = await api.get("/razas/catalogo", { params: { especie }, timeout: 7000 });
+        const response = await api.get("/razas/catalogo", { params: { especie }, timeout: 20000 });
         if (!vigente) return;
         const data = response.data?.data;
         const catalogo = normalizarRazas(data?.razas);
@@ -71,6 +79,10 @@ function FormularioMascota({ onMascotaRegistrada = null }) {
     };
   }, [form.especie, intentoCarga]);
 
+  const terminoBusqueda = claveBusquedaRaza(busquedaRaza.trim());
+  const razasFiltradas = razas.filter((raza) => claveBusquedaRaza(raza).includes(terminoBusqueda));
+  const sinCoincidencias = terminoBusqueda.length > 0 && razasFiltradas.length === 0;
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setForm((formularioActual) => ({
@@ -81,9 +93,20 @@ function FormularioMascota({ onMascotaRegistrada = null }) {
         : {}),
       ...(name === "raza" && value !== VALOR_OTROS ? { raza_personalizada: "" } : {}),
     }));
+    if (name === "especie" || name === "raza") setBusquedaRaza("");
     setMensaje("");
     setError("");
     setLimiteAlcanzado(false);
+  };
+
+  const handleBusquedaRaza = (e) => {
+    const valor = e.target.value;
+    setBusquedaRaza(valor);
+    setForm((formularioActual) => ({
+      ...formularioActual,
+      raza: formularioActual.raza === VALOR_OTROS ? VALOR_OTROS : "",
+      ...(formularioActual.raza === VALOR_OTROS ? {} : { raza_personalizada: "" }),
+    }));
   };
 
   const handleSubmit = async (e) => {
@@ -122,6 +145,7 @@ function FormularioMascota({ onMascotaRegistrada = null }) {
 
       setMensaje(response.data?.message || "Mascota registrada correctamente.");
       setForm(ESTADO_INICIAL);
+      setBusquedaRaza("");
       onMascotaRegistrada?.();
     } catch (err) {
       const codigo = (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
@@ -216,6 +240,22 @@ function FormularioMascota({ onMascotaRegistrada = null }) {
             </div>
 
             <div className="field">
+              <label htmlFor="buscar_raza">Buscar raza</label>
+              <input
+                id="buscar_raza"
+                type="search"
+                value={busquedaRaza}
+                onChange={handleBusquedaRaza}
+                placeholder="Escribe para filtrar las razas"
+                autoComplete="off"
+                aria-describedby="resultado-busqueda-raza"
+                disabled={cargandoRazas}
+              />
+              <p id="resultado-busqueda-raza" className="field__hint" role="status" aria-live="polite">
+                {terminoBusqueda
+                  ? `${razasFiltradas.length} ${razasFiltradas.length === 1 ? "raza encontrada" : "razas encontradas"}.`
+                  : `${razas.length} razas disponibles para ${etiquetaEspecie(form.especie).toLowerCase()}.`}
+              </p>
               <label htmlFor="raza">Raza</label>
               <select
                 id="raza"
@@ -224,17 +264,27 @@ function FormularioMascota({ onMascotaRegistrada = null }) {
                 onChange={handleChange}
                 required
                 disabled={cargandoRazas}
+                aria-describedby={sinCoincidencias ? "sin-coincidencias-raza" : undefined}
               >
                 <option value="" disabled>
-                  {cargandoRazas ? "Cargando razas..." : "Selecciona una raza"}
+                  {cargandoRazas
+                    ? "Cargando razas..."
+                    : sinCoincidencias
+                      ? "Sin coincidencias"
+                      : "Selecciona una raza"}
                 </option>
-                {razas.map((raza) => (
+                {razasFiltradas.map((raza) => (
                   <option key={raza} value={raza}>
                     {raza}
                   </option>
                 ))}
                 <option value={VALOR_OTROS}>Otros</option>
               </select>
+              {sinCoincidencias && (
+                <p id="sin-coincidencias-raza" className="field__hint" role="status" aria-live="polite">
+                  No hay razas que coincidan. Prueba otro término o selecciona Otros.
+                </p>
+              )}
             </div>
           </div>
 

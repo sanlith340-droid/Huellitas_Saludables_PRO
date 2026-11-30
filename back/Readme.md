@@ -12,7 +12,7 @@ npm ci
 
 Usa `back/.env.example` como referencia para las variables opcionales. Crea `.env` localmente con `DATABASE_URL` o `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` y `JWT_SECRET`; no subas `.env`, secretos ni contraseñas. Para probar, crea `.env.test` manualmente con `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME_TEST` y `JWT_SECRET`; la base indicada debe terminar en `_test` y diferir de `DB_NAME` porque el setup la recrea.
 
-`API_NINJAS_KEY` es opcional y solo se lee en el backend para obtener razas desde API Ninjas. Configúrala como variable secreta del entorno servidor o en el `.env` local (Docker Compose la pasa únicamente al contenedor backend). Si no está definida o el proveedor falla, se utiliza un catálogo local por especie; el formulario sigue permitiendo registrar una raza mediante «Otros». No la declares como variable `VITE_*` ni la incluyas en el frontend.
+El catálogo de razas no requiere API key: el backend consulta Dog API para perros (recorriendo la paginación) y Cat Fact para gatos. Normaliza, deduplica y ordena los nombres, aplica caché y límite de espera, y utiliza un catálogo local por especie si una API falla. El formulario también permite registrar una raza mediante «Otros».
 
 El `postinstall` ejecuta `prisma generate`; también puedes llamar `npm run prisma:generate` o `npx prisma validate`.
 
@@ -74,8 +74,8 @@ Las notificaciones actuales son persistentes e in-app para especialistas autenti
 
 ## Pruebas y vulnerabilidades consignadas
 
-La evidencia técnica más reciente consignada en el paquete/estado del proyecto es **410/410 pruebas aprobadas en 31 archivos**. No se ejecutó `npm test` ni se generó una nueva evidencia durante esta tarea documental.
+La última suite general documentada es la del 27/11: **416/417 pruebas pasaron y 1 falló** en `mascotas.test.js`, por lo que no se declara completamente aprobada. En esta actualización, `back/tests/unit/services/raza.service.test.js` pasó **6/6** con una configuración temporal que omitió el setup PostgreSQL; ESLint en los dos archivos backend modificados terminó sin errores. La ejecución normal de Vitest no se pudo completar porque PostgreSQL no estaba disponible en `localhost:5432`; no se ejecutó la suite completa ni se generó cobertura. Véase la [auditoría del 30/11](../DOCS_PROYECTO/auditorias_de_cambios_y_pruebas/AUDITORIA_2026-11-30_SELECTOR_RAZAS_Y_FECHA_DEMO.md).
 
-El último `npm ci` consignado reportó **8 vulnerabilidades (4 moderadas y 4 altas)**. No se ejecutó `npm ci` de nuevo, no se corrió `npm audit fix` y no se modificaron dependencias; revisa avisos y versiones en el flujo autorizado de mantenimiento antes de resolverlos.
+`npm ci` backend en este pase reportó **8 vulnerabilidades (4 moderadas y 4 altas)**. No se ejecutó `npm audit fix` ni se modificaron dependencias; revisa avisos y versiones en el flujo autorizado de mantenimiento antes de resolverlos.
 
 La guía detallada vigente está en [`DOCS_PROYECTO/back_DOCUMENTACION/README.md`](../DOCS_PROYECTO/back_DOCUMENTACION/README.md); contratos de rutas y errores en [`API.md`](../DOCS_PROYECTO/back_DOCUMENTACION/API.md), desarrollo en [`DESARROLLO.md`](../DOCS_PROYECTO/back_DOCUMENTACION/DESARROLLO.md) y creación de una base vacía en [`database_original/0.CREAR_DATABASE.MD`](../database_original/0.CREAR_DATABASE.MD).

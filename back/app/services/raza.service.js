@@ -1,6 +1,6 @@
 const ENDPOINTS = Object.freeze({
-  perro: 'https://api.api-ninjas.com/v1/alldogs',
-  gato: 'https://api.api-ninjas.com/v1/allcats',
+  perro: 'https://dogapi.dog/api/v2/breeds',
+  gato: 'https://catfact.ninja/breeds?limit=100',
 });
 
 const RAZAS_RESPALDO = Object.freeze({
@@ -25,7 +25,10 @@ const RAZAS_RESPALDO = Object.freeze({
 });
 
 const DURACION_CACHE_MS = 60 * 60 * 1000;
-const TIEMPO_LIMITE_MS = 5000;
+const DURACION_RESPALDO_MS = 60 * 1000;
+const TIEMPO_LIMITE_MS = 10000;
+const MAX_PAGINAS = 20;
+const TAMANO_LOTE_PAGINAS = 3;
 const cache = new Map();
 
 function claveNormalizada(nombre) {
@@ -36,7 +39,9 @@ function normalizarRazas(respuesta) {
   if (!Array.isArray(respuesta)) return [];
   const unicas = new Map();
   for (const elemento of respuesta) {
-    const nombre = typeof elemento === 'string' ? elemento : elemento?.name;
+    const nombre = typeof elemento === 'string'
+      ? elemento
+      : elemento?.name ?? elemento?.breed ?? elemento?.attributes?.name;
     if (typeof nombre !== 'string') continue;
     const limpio = nombre.trim();
     if (!limpio || limpio.length > 200) continue;
@@ -55,34 +60,95 @@ function resultadoRespaldo(especie, razon) {
   };
 }
 
+async function pedirJson(url, signal) {
+  const respuesta = await fetch(url, {
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!respuesta.ok) throw new Error(`Proveedor de razas respondió HTTP ${respuesta.status}`);
+  return respuesta.json();
+}
+
+function validarNumeroPaginas(totalPaginas) {
+  if (!Number.isInteger(totalPaginas) || totalPaginas < 1 || totalPaginas > MAX_PAGINAS) {
+    throw new Error('La respuesta de razas incluye paginación no válida');
+  }
+  return totalPaginas;
+}
+
+async function obtenerRazasGato(signal) {
+  const primera = await pedirJson(ENDPOINTS.gato, signal);
+  if (!Array.isArray(primera?.data)) throw new Error('Cat Fact devolvió un catálogo no válido');
+
+  const totalPaginas = validarNumeroPaginas(primera.last_page);
+  const paginas = [primera];
+  for (let inicio = 2; inicio <= totalPaginas; inicio += TAMANO_LOTE_PAGINAS) {
+    const numeros = Array.from(
+      { length: Math.min(TAMANO_LOTE_PAGINAS, totalPaginas - inicio + 1) },
+      (_, indice) => inicio + indice,
+    );
+    const lote = await Promise.all(numeros.map(async (numero) => {
+      const url = new URL(ENDPOINTS.gato);
+      url.searchParams.set('page', String(numero));
+      return pedirJson(url.toString(), signal);
+    }));
+    paginas.push(...lote);
+  }
+
+  return normalizarRazas(paginas.flatMap((pagina) => pagina.data.map((elemento) => elemento?.breed)));
+}
+
+async function obtenerRazasPerro(signal) {
+  const primera = await pedirJson(ENDPOINTS.perro, signal);
+  if (!Array.isArray(primera?.data)) throw new Error('Dog API devolvió un catálogo no válido');
+
+  const paginacion = primera.meta?.pagination;
+  const totalPaginas = validarNumeroPaginas(paginacion?.last);
+  if (!Number.isInteger(paginacion?.current) || paginacion.current !== 1) {
+    throw new Error('Dog API devolvió una página inicial no válida');
+  }
+
+  const paginas = [primera];
+  for (let inicio = 2; inicio <= totalPaginas; inicio += TAMANO_LOTE_PAGINAS) {
+    const numeros = Array.from(
+      { length: Math.min(TAMANO_LOTE_PAGINAS, totalPaginas - inicio + 1) },
+      (_, indice) => inicio + indice,
+    );
+    const lote = await Promise.all(numeros.map(async (numero) => {
+      const url = new URL(ENDPOINTS.perro);
+      url.searchParams.set('page[number]', String(numero));
+      const pagina = await pedirJson(url.toString(), signal);
+      const actual = pagina?.meta?.pagination?.current;
+      const ultima = pagina?.meta?.pagination?.last;
+      if (!Array.isArray(pagina?.data) || actual !== numero || ultima !== totalPaginas) {
+        throw new Error('Dog API devolvió una página no válida');
+      }
+      return pagina;
+    }));
+    paginas.push(...lote);
+  }
+
+  return normalizarRazas(paginas.flatMap((pagina) => pagina.data.map((elemento) => elemento?.attributes?.name)));
+}
+
 async function listarPorEspecie(especie) {
   const ahora = Date.now();
   const entrada = cache.get(especie);
   if (entrada && entrada.expira > ahora) return { ...entrada.resultado, razas: [...entrada.resultado.razas] };
 
-  const apiKey = process.env.API_NINJAS_KEY?.trim();
-  if (!apiKey) {
-    const resultado = resultadoRespaldo(especie, 'clave_no_configurada');
-    cache.set(especie, { resultado, expira: ahora + 5 * 60 * 1000 });
-    return resultado;
-  }
-
   const controlador = new AbortController();
   const temporizador = setTimeout(() => controlador.abort(), TIEMPO_LIMITE_MS);
   try {
-    const respuesta = await fetch(ENDPOINTS[especie], {
-      headers: { 'X-Api-Key': apiKey },
-      signal: controlador.signal,
-    });
-    if (!respuesta.ok) throw new Error(`API Ninjas respondió HTTP ${respuesta.status}`);
-    const razas = normalizarRazas(await respuesta.json());
-    if (razas.length === 0) throw new Error('API Ninjas devolvió un catálogo vacío o no válido');
+    const razas = especie === 'perro'
+      ? await obtenerRazasPerro(controlador.signal)
+      : await obtenerRazasGato(controlador.signal);
+    if (razas.length === 0) throw new Error('El proveedor devolvió un catálogo vacío');
     const resultado = { especie, razas, origen: 'api' };
-    cache.set(especie, { resultado, expira: ahora + DURACION_CACHE_MS });
+    cache.set(especie, { resultado, expira: Date.now() + DURACION_CACHE_MS });
     return { ...resultado, razas: [...razas] };
   } catch {
     const resultado = resultadoRespaldo(especie, 'proveedor_no_disponible');
-    cache.set(especie, { resultado, expira: Date.now() + 60 * 1000 });
+    cache.set(especie, { resultado, expira: Date.now() + DURACION_RESPALDO_MS });
     return resultado;
   } finally {
     clearTimeout(temporizador);
@@ -93,5 +159,11 @@ function limpiarCache() {
   cache.clear();
 }
 
-export { ENDPOINTS, RAZAS_RESPALDO, listarPorEspecie, normalizarRazas, limpiarCache };
+export {
+  ENDPOINTS,
+  RAZAS_RESPALDO,
+  listarPorEspecie,
+  normalizarRazas,
+  limpiarCache,
+};
 export default { listarPorEspecie };

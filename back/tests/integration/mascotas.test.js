@@ -192,7 +192,8 @@ describe('Mascotas - /api/mascotas', () => {
     it('nombre de exactamente 200 caracteres se acepta', async () => {
       const res = await request(app)
         .post('/api/mascotas')
-        .set('Authorization', `Bearer ${tokenUsuario}`)
+        // Aísla el límite del nombre del máximo de mascotas del usuario demo.
+        .set('Authorization', `Bearer ${tokenAdmin}`)
         .send({ ...bodyValido(), nombre: 'A'.repeat(200) });
 
       expect(res.status).toBe(201);

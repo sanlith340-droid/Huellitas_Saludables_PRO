@@ -8,7 +8,7 @@ Guía para iniciar frontend, API y PostgreSQL en el checkout actual. La fuente d
 - **Desarrollo sin Docker:** Node.js 22, npm y PostgreSQL 16.
 - **Pruebas backend:** usa una base aislada y sigue las advertencias de [Ejecución de pruebas](test_DOCUMENTACION/EJECUCION.md); no uses una base que quieras conservar.
 
-Este checkout incluye `back/.env.example` con `API_NINJAS_KEY` opcional, pero no contiene `.env.docker.example` ni `front/.env.example`. Para Docker Compose, agrega `API_NINJAS_KEY=<clave-opcional>` al `.env` de la raíz; Compose la entrega únicamente al backend. Para iniciar el backend local sin Docker, copia `back/.env.example` a `back/.env` y configura la clave solo si deseas cargar catálogos en vivo; sin ella se usan razas locales de respaldo. Mantén los `.env` fuera de Git y no reutilices credenciales compartidas.
+El catálogo de razas usa Dog API (perros) y Cat Fact (gatos), sin API key ni variable `VITE_*`. Si los proveedores externos no responden, el backend ofrece catálogos locales y el registro sigue disponible. `back/.env.example` no contiene secretos; mantén los `.env` locales fuera de Git y no reutilices credenciales compartidas.
 
 ## Opción A: Docker Compose
 

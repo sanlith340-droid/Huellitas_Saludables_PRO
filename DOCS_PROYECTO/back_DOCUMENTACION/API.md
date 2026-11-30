@@ -30,7 +30,7 @@ Públicas: `GET /health`, `POST /api/auth/login`, `POST /api/auth/registro`, `PO
 | `GET` | `/api/usuarios/{documento}` | JWT | Busca usuario por identificador. La ruta no tiene un filtro de acceso por propietario; aplicar minimización de datos al definir su uso. |
 | `DELETE` | `/api/usuarios/{id}` | `admin` | Elimina solo cuentas de especialista o recepcionista; `403` para otros roles de cuenta, `404` si no existe y `409` si tiene citas asociadas. Al eliminar un especialista se eliminan sus horarios; los JWT de la cuenta eliminada dejan de autenticar. |
 | `GET` | `/api/razas` | JWT | Lista razas. |
-| `GET` | `/api/razas/catalogo?especie=perro\|gato` | JWT | Devuelve las razas de una especie, ordenadas y sin duplicados. El backend consulta API Ninjas con `API_NINJAS_KEY` fuera del frontend y usa un catálogo local si no hay clave o el proveedor falla. La respuesta incluye `origen: "api"` o `"respaldo"`. |
+| `GET` | `/api/razas/catalogo?especie=perro\|gato` | JWT | Devuelve razas únicas y ordenadas para la especie solicitada. Usa Dog API para perros y recorre todas las páginas anunciadas por `meta.pagination`; usa Cat Fact (`limit=100`) para gatos. No requiere API key. Mantiene caché temporal, timeout y catálogos locales si un proveedor falla. La respuesta incluye `origen: "api"` o `"respaldo"`. |
 | `GET` | `/api/disponibilidad` | JWT | Lista horarios con filtros y paginación según el esquema de consulta. |
 | `GET` | `/api/disponibilidad/especialista/{id_usuario}` | JWT | Lista horarios del especialista; admite filtros. |
 | `GET` | `/api/disponibilidad/{id}` | JWT | Busca una franja. |

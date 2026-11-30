@@ -54,10 +54,12 @@ describe('servicio de catálogo de razas', () => {
     expect(resultado).toEqual({ especie: 'gato', razas: ['Abyssinian', 'Persian', 'Siamese'], origen: 'api' });
   });
 
-  it('consulta Dog API y recorre todas sus páginas de data[].attributes.name', async () => {
-    const fetchMock = vi.fn(async (url) => {
-      const urlTexto = String(url);
-      if (urlTexto === ENDPOINTS.perro) {
+  it('consulta Dog API con page[size]=1000 y recorre cualquier página adicional', async () => {
+    const fetchMock = vi.fn(async (valorUrl) => {
+      const url = new URL(String(valorUrl));
+      const numero = Number(url.searchParams.get('page[number]'));
+      expect(url.searchParams.get('page[size]')).toBe('1000');
+      if (numero === 1) {
         return respuestaJson({
           data: [
             { attributes: { name: 'Beagle' } },
@@ -66,7 +68,7 @@ describe('servicio de catálogo de razas', () => {
           meta: { pagination: { current: 1, next: 2, last: 2, records: 4 } },
         });
       }
-      if (urlTexto === `${ENDPOINTS.perro}?page%5Bnumber%5D=2`) {
+      if (numero === 2) {
         return respuestaJson({
           data: [
             { attributes: { name: 'akita' } },
@@ -75,7 +77,7 @@ describe('servicio de catálogo de razas', () => {
           meta: { pagination: { current: 2, next: null, last: 2, records: 4 } },
         });
       }
-      throw new Error(`URL inesperada: ${urlTexto}`);
+      throw new Error(`Página inesperada: ${numero}`);
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -86,6 +88,19 @@ describe('servicio de catálogo de razas', () => {
     expect(resultado).toEqual({ especie: 'perro', razas: ['Akita', 'Beagle', 'Corgi'], origen: 'api' });
   });
 
+  it('acepta una respuesta Dog API de una sola página cuando last se omite y records ya están completos', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(respuestaJson({
+      data: [{ attributes: { name: 'Beagle' } }, { attributes: { name: 'Akita' } }],
+      meta: { pagination: { current: 1, records: 2 } },
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const resultado = await listarPorEspecie('perro');
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(resultado).toEqual({ especie: 'perro', razas: ['Akita', 'Beagle'], origen: 'api' });
+  });
+
   it('usa catálogo de respaldo por especie cuando el proveedor responde con error', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 503 }));
 
@@ -93,6 +108,23 @@ describe('servicio de catálogo de razas', () => {
 
     expect(resultado).toMatchObject({ especie: 'perro', origen: 'respaldo', motivo: 'proveedor_no_disponible' });
     expect(resultado.razas).toEqual(RAZAS_RESPALDO.perro);
+  });
+
+  it('vuelve a consultar al proveedor tras un fallback en vez de cachear el error', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 503 })
+      .mockResolvedValueOnce(respuestaJson({
+        data: [{ attributes: { name: 'Beagle' } }],
+        meta: { pagination: { current: 1, records: 1 } },
+      }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const primero = await listarPorEspecie('perro');
+    const segundo = await listarPorEspecie('perro');
+
+    expect(primero.origen).toBe('respaldo');
+    expect(segundo).toEqual({ especie: 'perro', razas: ['Beagle'], origen: 'api' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('usa catálogo de respaldo cuando la respuesta del proveedor está mal formada o vacía', async () => {

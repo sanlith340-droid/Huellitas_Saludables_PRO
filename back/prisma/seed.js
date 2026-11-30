@@ -1,7 +1,7 @@
 import { prisma } from '../app/config/prisma.js';
 import { hashContrasena } from '../app/utils/password.js';
 
-const FECHA_DEMO = '2026-11-27';
+const FECHA_DEMO = '2026-12-08';
 const CONTRASENA_DEMO = '123456';
 
 const usuariosDemo = [
@@ -184,7 +184,7 @@ async function sembrarNotificacion({ id_usuario, tipo, asunto, mensaje, id_cita 
 
 async function sembrarDatosBaseParaPruebas(idsMascota) {
   // Se conservan las franjas históricas que usan los fixtures de integración
-  // (IDs 1, 2, 3, 31 y 32) antes de anexar la demo visible del 27 de noviembre.
+  // (IDs 1, 2, 3, 31 y 32) antes de anexar la demo visible del 8 de diciembre.
   for (const id_usuario of ['ESP001', 'ESP002', 'ESP003']) {
     for (const fechaTexto of ['2026-08-19', '2026-08-20', '2026-08-21']) {
       for (let hora = 8; hora <= 17; hora += 1) {
@@ -292,7 +292,7 @@ async function main() {
     await sembrarHistoriasPorUsuario(idsMascota);
     console.log(`🌱 Seed demo listo: 3 mascotas y 3 historias por cada usuario demo; 3 franjas y 3 notificaciones por especialista.`);
   } else {
-    console.log('🌱 Seed base de pruebas listo; la demo del 27 de noviembre se omite en NODE_ENV=test.');
+    console.log('🌱 Seed base de pruebas listo; la demo del 8 de diciembre se omite en NODE_ENV=test.');
   }
 }
 

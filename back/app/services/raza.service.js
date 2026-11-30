@@ -1,3 +1,5 @@
+import logger from '../utils/logger.js';
+
 const ENDPOINTS = Object.freeze({
   perro: 'https://dogapi.dog/api/v2/breeds',
   gato: 'https://catfact.ninja/breeds?limit=100',
@@ -25,10 +27,10 @@ const RAZAS_RESPALDO = Object.freeze({
 });
 
 const DURACION_CACHE_MS = 60 * 60 * 1000;
-const DURACION_RESPALDO_MS = 60 * 1000;
-const TIEMPO_LIMITE_MS = 10000;
+const TIEMPO_LIMITE_MS = 15000;
 const MAX_PAGINAS = 20;
 const TAMANO_LOTE_PAGINAS = 3;
+const TAMANO_PAGINA_PERROS = 1000;
 const cache = new Map();
 
 function claveNormalizada(nombre) {
@@ -99,14 +101,23 @@ async function obtenerRazasGato(signal) {
 }
 
 async function obtenerRazasPerro(signal) {
-  const primera = await pedirJson(ENDPOINTS.perro, signal);
+  const primeraUrl = new URL(ENDPOINTS.perro);
+  primeraUrl.searchParams.set('page[number]', '1');
+  primeraUrl.searchParams.set('page[size]', String(TAMANO_PAGINA_PERROS));
+  const primera = await pedirJson(primeraUrl.toString(), signal);
   if (!Array.isArray(primera?.data)) throw new Error('Dog API devolvió un catálogo no válido');
 
   const paginacion = primera.meta?.pagination;
-  const totalPaginas = validarNumeroPaginas(paginacion?.last);
   if (!Number.isInteger(paginacion?.current) || paginacion.current !== 1) {
     throw new Error('Dog API devolvió una página inicial no válida');
   }
+  const paginasInferidas = Number.isInteger(paginacion?.records)
+    && paginacion.records <= primera.data.length
+    ? 1
+    : null;
+  const totalPaginas = validarNumeroPaginas(Number.isInteger(paginacion?.last)
+    ? paginacion.last
+    : paginasInferidas);
 
   const paginas = [primera];
   for (let inicio = 2; inicio <= totalPaginas; inicio += TAMANO_LOTE_PAGINAS) {
@@ -117,6 +128,7 @@ async function obtenerRazasPerro(signal) {
     const lote = await Promise.all(numeros.map(async (numero) => {
       const url = new URL(ENDPOINTS.perro);
       url.searchParams.set('page[number]', String(numero));
+      url.searchParams.set('page[size]', String(TAMANO_PAGINA_PERROS));
       const pagina = await pedirJson(url.toString(), signal);
       const actual = pagina?.meta?.pagination?.current;
       const ultima = pagina?.meta?.pagination?.last;
@@ -146,10 +158,14 @@ async function listarPorEspecie(especie) {
     const resultado = { especie, razas, origen: 'api' };
     cache.set(especie, { resultado, expira: Date.now() + DURACION_CACHE_MS });
     return { ...resultado, razas: [...razas] };
-  } catch {
-    const resultado = resultadoRespaldo(especie, 'proveedor_no_disponible');
-    cache.set(especie, { resultado, expira: Date.now() + DURACION_RESPALDO_MS });
-    return resultado;
+  } catch (error) {
+    logger.error({
+      event: 'razas.proveedor_fallback',
+      especie,
+      causa: error instanceof Error ? error.message : String(error),
+    }, 'No se pudo cargar el catálogo externo de razas');
+    // No se cachea el fallback: el botón «Reintentar» debe volver a consultar el proveedor.
+    return resultadoRespaldo(especie, 'proveedor_no_disponible');
   } finally {
     clearTimeout(temporizador);
   }

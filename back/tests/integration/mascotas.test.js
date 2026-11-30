@@ -7,6 +7,7 @@
 //   - POST /api/mascotas
 
 import request from 'supertest';
+import { vi } from 'vitest';
 import app from '../../app/app.js';
 import { getToken } from '../helpers/auth.helper.js';
 import { resetDatabase } from '../setup/dbHelper.js';
@@ -26,9 +27,8 @@ describe('Mascotas - /api/mascotas', () => {
     tokenAdmin        = await getToken('admin');        // Login como admin
   });
 
-  it('GET /api/razas/catalogo entrega respaldo por especie y exige autenticación', async () => {
-    const apiKeyOriginal = process.env.API_NINJAS_KEY;
-    process.env.API_NINJAS_KEY = '';
+  it('GET /api/razas/catalogo entrega respaldo tras fallo de proveedor y exige autenticación', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 503 }));
     limpiarCache();
     try {
       const res = await request(app)
@@ -45,8 +45,7 @@ describe('Mascotas - /api/mascotas', () => {
         .set('Authorization', `Bearer ${tokenUsuario}`);
       expect(especieInvalida.status).toBe(400);
     } finally {
-      if (apiKeyOriginal === undefined) delete process.env.API_NINJAS_KEY;
-      else process.env.API_NINJAS_KEY = apiKeyOriginal;
+      vi.unstubAllGlobals();
       limpiarCache();
     }
   });

@@ -1,118 +1,81 @@
-# Huellitas Saludables
+# Backend — Huellitas Saludables
 
-Sistema web para la gestión de una veterinaria: registro de mascotas, citas según disponibilidad, agenda de especialistas e historias clínicas con acceso diferenciado por rol.
+API Node.js 22 + Express 4 en JavaScript ESM, PostgreSQL y Prisma ORM 7.10.1. Prisma genera un cliente ESM en `app/generated/prisma` con el provider `prisma-client`; el backend lo usa mediante `@prisma/adapter-pg` y el singleton `app/config/prisma.js`. El schema vigente contiene **11 modelos**: `Usuario`, `PasswordResetToken`, `Raza`, `Mascota`, `UsuarioMascota`, `Disponibilidad`, `Cita`, `CitaCancelacion`, `HistoriaClinica`, `TokenRevocado` y `Notificacion`.
 
-| Área | Tecnología observada en los manifiestos/configuración |
+## Requisitos y configuración
+
+Usa Node.js 22 o posterior y PostgreSQL compatible con el proyecto (Docker Compose declara PostgreSQL 16). Desde `back/`:
+
+```bash
+npm ci
+```
+
+Usa `back/.env.example` como referencia para las variables opcionales. Crea `.env` localmente con `DATABASE_URL` o `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` y `JWT_SECRET`; no subas `.env`, secretos ni contraseñas. Para probar, crea `.env.test` manualmente con `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME_TEST` y `JWT_SECRET`; la base indicada debe terminar en `_test` y diferir de `DB_NAME` porque el setup la recrea.
+
+El catálogo de razas no requiere API key: el backend consulta Dog API para perros (recorriendo la paginación) y Cat Fact para gatos. Normaliza, deduplica y ordena los nombres, aplica caché y límite de espera, y utiliza un catálogo local por especie si una API falla. El formulario también permite registrar una raza mediante «Otros».
+
+El `postinstall` ejecuta `prisma generate`; también puedes llamar `npm run prisma:generate` o `npx prisma validate`.
+
+## Prisma y migraciones
+
+El historial contiene **seis migraciones**:
+
+1. `0_init` — baseline original de las entidades iniciales.
+2. `20261110190000_cita_cancelacion_audit`.
+3. `20261119200000_token_revocado`.
+4. `20261123150000_password_reset_token`.
+5. `20261123190000_notificacion_in_app`.
+6. `20261124220000_consentimiento_y_foto_mascota`.
+
+El baseline inicial no es el total del esquema vigente: consulta `prisma/schema.prisma` y todas las migraciones. Las migraciones contienen reglas SQL adicionales a lo expresado por Prisma, incluidos `CHECK`, índice parcial y triggers; no las elimines ni edites migraciones aplicadas.
+
+```bash
+npm run migrate          # baseline existente cuando procede + migrate deploy
+npm run migrate:status    # estado del historial
+npm run migrate:dev       # crear/aplicar migración en desarrollo
+npm run migrate:baseline  # marca 0_init sin ejecutar su SQL; requiere verificar esquema
+```
+
+`npm run migrate` no resetea ni borra datos. En una base existente, el script verifica que el esquema corresponda antes de registrar `0_init`; si es parcial o distinto, aborta. Conserva un respaldo antes de actualizar. `npm run db:reset` es destructivo y no debe ejecutarse sobre datos a conservar.
+
+## Semillas y contraseñas demo
+
+```bash
+npm run seed
+```
+
+La semilla está en `prisma/seed.js`; los datos y credenciales demo solo deben usarse en desarrollo/pruebas. Docker solo carga seed con `DB_SEED=true`, fuera de producción y cuando corresponde.
+
+## Autenticación, permisos y contraseñas
+
+Las rutas privadas requieren `Authorization: Bearer <token>`. El middleware vuelve a consultar al usuario y rol vigentes desde PostgreSQL. El backend limita a cinco mascotas por propietario; la sexta alta devuelve `409` y `MASCOTAS_LIMITE_ALCANZADO`. Los propietarios solo listan/obtienen mascotas asociadas, historias clínicas de sus mascotas y citas propias en los endpoints de propietario; recursos ajenos reciben `404` genérico en las consultas donde se aplica ocultamiento. Recepción, especialistas y administración tienen el alcance de cada ruta definido en [la guía de API](../DOCS_PROYECTO/back_DOCUMENTACION/API.md).
+
+Las contraseñas nuevas se guardan con bcrypt (`bcrypt` 6, 12 rondas por defecto). Los hashes `scrypt` solo se conservan como compatibilidad legada: se verifican con parámetros restringidos y, tras un login correcto, se rehashan a bcrypt. Contraseñas almacenadas en texto plano no se aceptan en login. `npm run passwords:migrate` sirve para analizar/migrar valores heredados; respalda y verifica datos antes de aplicar la opción de escritura.
+
+## Recuperación y notificaciones
+
+La recuperación de contraseña utiliza endpoints públicos de solicitud, verificación y cambio, con tokens aleatorios de un solo uso; la base conserva el hash del token. El envío necesita `SMTP_HOST`, `SMTP_PORT` (587 por defecto), `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` y `FRONTEND_URL`. Si falta configuración SMTP o la URL, el backend responde `503`; el mensaje no revela si el correo solicitado pertenece a una cuenta. Una configuración de SMTP local de pruebas no equivale a tener proveedor SMTP de producción decidido.
+
+Las notificaciones actuales son persistentes e in-app para especialistas autenticados, con consultas/lectura limitadas a las del usuario. No se envían por email, SMS ni push.
+
+## Scripts npm disponibles
+
+| Script | Uso |
 |---|---|
-| Frontend | React 18, TypeScript 5, Vite 6, React Router y Axios |
-| Backend | Node.js 22, Express 4, Prisma ORM 7 (ESM) |
-| Base de datos | PostgreSQL 16 |
-| API | REST; documentación Swagger/OpenAPI en `/api-docs` |
-| Entorno local | Docker Compose: PostgreSQL, backend y frontend/Nginx |
+| `start` | Inicia `tsx server.js`. |
+| `dev` | Ejecuta nodemon + tsx con recarga. |
+| `postinstall`, `prisma:generate` | Genera Prisma Client. |
+| `migrate`, `migrate:dev`, `migrate:status`, `migrate:baseline` | Aplicar, crear, consultar y marcar baseline. |
+| `seed` | Ejecuta la semilla Prisma. |
+| `passwords:migrate` | Analiza o migra hashes legados bajo el procedimiento del script. |
+| `db:reset` | Reinicio destructivo de Prisma Migrate. |
+| `test`, `test:watch`, `test:coverage` | Vitest ejecución única, interactiva y con cobertura. |
+| `lint`, `lint:fix` | ESLint 9. |
 
-El proyecto se mantiene en desarrollo. La configuración de Compose y las guías locales no equivalen a un despliegue de producción.
+## Pruebas y vulnerabilidades consignadas
 
-## Índice
+La última suite general documentada es la del 27/11: **416/417 pruebas pasaron y 1 falló** en `mascotas.test.js`, por lo que no se declara completamente aprobada. En esta actualización, `back/tests/unit/services/raza.service.test.js` pasó **6/6** con una configuración temporal que omitió el setup PostgreSQL; ESLint en los dos archivos backend modificados terminó sin errores. La ejecución normal de Vitest no se pudo completar porque PostgreSQL no estaba disponible en `localhost:5432`; no se ejecutó la suite completa ni se generó cobertura. Véase la [auditoría del 30/11](../DOCS_PROYECTO/auditorias_de_cambios_y_pruebas/AUDITORIA_2026-11-30_SELECTOR_RAZAS_Y_FECHA_DEMO.md).
 
-1. [Funciones y roles](#funciones-y-roles)
-2. [Rutas reales de la interfaz](#rutas-reales-de-la-interfaz)
-3. [Seguridad y datos](#seguridad-y-datos)
-4. [Arquitectura y entorno](#arquitectura-y-entorno)
-5. [Scripts disponibles](#scripts-disponibles)
-6. [Estado de validación documentado](#estado-de-validación-documentado)
-7. [Documentación del repositorio](#documentación-del-repositorio)
+`npm ci` backend en este pase reportó **8 vulnerabilidades (4 moderadas y 4 altas)**. No se ejecutó `npm audit fix` ni se modificaron dependencias; revisa avisos y versiones en el flujo autorizado de mantenimiento antes de resolverlos.
 
-## Funciones y roles
-
-- **Propietario (`usuario`):** consulta su panel, registra hasta cinco mascotas con un selector de raza buscable por especie, solicita citas y consulta la historia clínica de sus mascotas. La historia se filtra por año y mes disponibles.
-- **Especialista (`especialista`):** consulta sus citas asignadas, actualiza el estado de atención, registra o edita la historia clínica de una cita atendida y consulta notificaciones in-app.
-- **Recepción (`recepcionista`):** gestiona disponibilidad y agenda de citas de recepción.
-- **Administración (`admin`):** administra disponibilidad, citas, usuarios/personal y su panel.
-- **Público:** puede ingresar, registrarse, consultar documentos legales y solicitar/restablecer una contraseña si está configurado el correo saliente.
-
-La API implementa además disponibilidad, razas, usuarios, citas, historias, autenticación, recuperación de contraseña y notificaciones. Revisa los contratos detallados en [API](DOCS_PROYECTO/back_DOCUMENTACION/API.md).
-
-## Rutas reales de la interfaz
-
-Las rutas se declaran en `front/src/routes/AppRoutes.tsx`. Las protecciones visibles del frontend mejoran la navegación; los permisos definitivos y la propiedad de recursos se vuelven a validar en el backend.
-
-| Ruta | Pantalla/función | Acceso declarado en frontend |
-|---|---|---|
-| `/`, `/login`, `/registro` | Inicio, ingreso y registro | Público |
-| `/legal/:documento`, `/recuperar-contrasena`, `/nueva-contrasena` | Documentos legales y recuperación de contraseña | Público |
-| `/dashboard` | Panel del propietario | `usuario` |
-| `/perfil` | Perfil | Cualquier sesión activa |
-| `/mascotas`, `/mascotas/nueva` | Listado/consulta de historias y alta de mascota | `usuario` |
-| `/citas/nueva` | Solicitud de cita | `usuario` |
-| `/disponibilidad` | Administración de horarios | `recepcionista`, `admin` |
-| `/citas/especialista`, `/notificaciones` | Agenda y notificaciones | `especialista` |
-| `/citas/recepcion` | Agenda de recepción | `recepcionista` |
-| `/citas/admin`, `/admin`, `/usuarios/admin` | Gestión de citas, panel y personal | `admin` |
-| `/estados` | Vitrina de estados visuales | Solo en modo desarrollo (`import.meta.env.DEV`) |
-| Cualquier otra ruta | Página no encontrada | — |
-
-## Seguridad y datos
-
-- El backend verifica JWT, comprueba que la cuenta exista y toma su rol vigente de la base de datos; también consulta la lista de tokens revocados.
-- Las consultas de mascotas y citas aplican autorización por rol y pertenencia. Un propietario solo accede a sus mascotas y a citas de sus mascotas; un especialista solo ve sus citas asignadas. Los recursos ajenos responden como no encontrados en las consultas protegidas documentadas. Recepción y administración tienen los alcances definidos por las rutas y servicios.
-- La regla de cinco mascotas se aplica en backend: el intento de registrar la sexta responde HTTP `409` con `MASCOTAS_LIMITE_ALCANZADO`; el frontend representa ese resultado, pero no es la barrera de seguridad.
-- El propietario consulta historias clínicas en modo lectura; el backend valida la relación de propiedad y no confía en filtros del cliente.
-- Las nuevas contraseñas se guardan con bcrypt; el código permite verificar hashes scrypt heredados para su migración progresiva y no acepta contraseñas almacenadas en texto plano.
-- `docker-compose.yml` exige `DB_PASSWORD` y `JWT_SECRET`; CORS se configura por origen permitido. No publiques credenciales ni datos reales.
-
-Para la documentación específica de seguridad y mensajes por rol, consulta [Arquitectura](DOCS_PROYECTO/back_DOCUMENTACION/ARQUITECTURA.md), [mensajes de error](DOCS_PROYECTO/back_DOCUMENTACION/MENSAJES_DE_ERROR_POR_ROL.md) y la [guía de historia clínica del propietario](DOCS_PROYECTO/front_DOCUMENTACION/HISTORIA_CLINICA_PROPIETARIO.md).
-
-## Arquitectura y entorno
-
-- `back/`: API, servicios, modelos, esquemas Joi, rutas, Prisma y pruebas backend.
-- `front/`: SPA React/TypeScript, páginas, componentes, rutas, estilos y cliente API.
-- `DOCS_PROYECTO/`: documentación técnica, de interfaz, pruebas, auditoría y sustentación.
-- `.agents/`: reglas, skills y workflows de continuidad del repositorio.
-- `docker-compose.yml`: `db` (PostgreSQL), `backend` y `frontend` (Nginx con proxy hacia la API). El Compose exige configurar `DB_PASSWORD` y `JWT_SECRET`; los valores locales de puerto y CORS están declarados en el propio archivo.
-
-En desarrollo local sin Docker, Vite suele servir el frontend en `http://localhost:5173` y la API en `http://localhost:3000`; con Docker Compose, el frontend se publica en el puerto `APP_PORT` (por defecto `8080`). Sigue [Arranque](DOCS_PROYECTO/arranque.md) y verifica las variables requeridas antes de iniciar. El catálogo usa Dog API para perros y Cat Fact para gatos, sin clave; si una API falla, el backend ofrece un respaldo local. Mantén los archivos `.env` locales fuera de Git.
-
-## Scripts disponibles
-
-Ejecuta los comandos dentro de la carpeta indicada; estos nombres provienen de `back/package.json` y `front/package.json`.
-
-| Carpeta | Comando | Función |
-|---|---|---|
-| `back/` | `npm run dev` / `npm start` | API en desarrollo / inicio normal |
-| `back/` | `npm run migrate` / `npm run migrate:status` | Aplicar / consultar migraciones Prisma |
-| `back/` | `npm run seed` | Ejecutar la semilla Prisma |
-| `back/` | `npm test` / `npm run test:watch` / `npm run test:coverage` | Suite Vitest, modo observación / cobertura |
-| `back/` | `npm run lint` / `npm run lint:fix` | ESLint / corrección automática de ESLint |
-| `back/` | `npm run db:reset` | Restablecer la base; es destructivo y no debe usarse sobre datos que se quieran conservar |
-| `front/` | `npm run dev` / `npm run preview` | Vite en desarrollo / vista previa del build |
-| `front/` | `npm run build` | `tsc -b` y build Vite |
-| `front/` | `npm run type-check` | Comprobación TypeScript |
-| `front/` | `npm run lint` | ESLint |
-
-No hay script de pruebas frontend ni E2E definido en `front/package.json`.
-
-## Estado de validación documentado
-
-La [auditoría del 30/11/2026](DOCS_PROYECTO/auditorias_de_cambios_y_pruebas/AUDITORIA_2026-11-30_SELECTOR_RAZAS_Y_FECHA_DEMO.md) registra los cambios y las validaciones de esta actualización. La última suite general documentada antes de este pase es del 27/11: **416/417 pruebas pasaron y 1 falló**, por lo que no se declara completamente aprobada. Las cifras de 410/410, el build y el lint del 25/11 que siguen abajo son solo antecedentes de esa auditoría de cierre:
-
-- Backend: **410/410 pruebas en 31 archivos** (corte 25/11).
-- Build frontend: correcto (corte 25/11).
-- ESLint: frontend **0 errores/0 advertencias**; backend **0 errores/4 advertencias** (corte 25/11).
-- `npm ci`: **8 vulnerabilidades** reportadas (4 moderadas y 4 altas), pendientes de resolución o justificación en aquel corte.
-- En el árbol actual hay seis directorios de migración Prisma, incluido `0_init`; el informe advierte que `prisma migrate deploy` no se ejecutó en aquella validación.
-- No se acreditan una ejecución remota de CI, pruebas E2E ni una nueva ejecución de backup/restore. La auditoría describe un ensayo local previo de backup/restore; no se presenta aquí como repetido.
-
-La configuración de CI en el repositorio y los scripts/guías operativas no demuestran que esas tareas se hayan ejecutado en un servicio remoto o en producción. Para alcance y precauciones de QA consulta [Ejecución](DOCS_PROYECTO/test_DOCUMENTACION/EJECUCION.md) y el [Plan Maestro de Pruebas](DOCS_PROYECTO/test_DOCUMENTACION/PLAN_MAESTRO_DE_PRUEBAS.md).
-
-## Documentación del repositorio
-
-| Documento | Contenido |
-|---|---|
-| [Índice de documentación](DOCS_PROYECTO/README.md) | Mapa de las guías activas en `DOCS_PROYECTO/` |
-| [Arranque](DOCS_PROYECTO/arranque.md) | Puesta en marcha con Compose o en local |
-| [Estados de interfaz](DOCS_PROYECTO/ESTADOS_DE_INTERFAZ.md) | Carga, vacío, error, guardado y `/estados` |
-| [Documentación frontend](DOCS_PROYECTO/front_DOCUMENTACION/README.md) | Rutas, stack y comportamiento de pantallas |
-| [Documentación backend](DOCS_PROYECTO/back_DOCUMENTACION/README.md) | Índice técnico, API, arquitectura y decisiones |
-| [Documentación de pruebas](DOCS_PROYECTO/test_DOCUMENTACION/README.md) | Plan, ejecución y límites de QA |
-| [Cierre T4: pendientes manuales](DOCS_PROYECTO/sustentacion_DOCUMENTACION/00_CIERRE_T4_PENDIENTES_MANUALES.md) | Pendientes de evidencia, despliegue y aceptación |
-| [Estado para continuidad](.agents/workflows/ESTADO_ACTUAL.md) | Resumen fechado para el siguiente modelo |
+La guía detallada vigente está en [`DOCS_PROYECTO/back_DOCUMENTACION/README.md`](../DOCS_PROYECTO/back_DOCUMENTACION/README.md); contratos de rutas y errores en [`API.md`](../DOCS_PROYECTO/back_DOCUMENTACION/API.md), desarrollo en [`DESARROLLO.md`](../DOCS_PROYECTO/back_DOCUMENTACION/DESARROLLO.md) y creación de una base vacía en [`database_original/0.CREAR_DATABASE.MD`](../database_original/0.CREAR_DATABASE.MD).

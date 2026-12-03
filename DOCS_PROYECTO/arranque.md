@@ -71,6 +71,8 @@ npm run dev
 Hacerlo dentro de la carpeta huellitas y abrir su cmd ejecuta esto :
 pg_dump --format=custom --no-owner --no-acl -h localhost -p 5432 -U postgres -d proyectohs -f backups\huellitas_manual.dump
 
+"C:\Program Files\PostgreSQL\18\bin\pg_dump.exe" --format=custom --no-owner --no-acl -h localhost -p 5432 -U postgres -d proyectohs -f "backups\huellitas_manual.dump"
+
 Despues de ejecutar la migracion  proceda usar estos comandos en el cmd de huellitas 
 
 psql -h localhost -U postgres -d proyectohs -c "SELECT count(*) FROM usuario"

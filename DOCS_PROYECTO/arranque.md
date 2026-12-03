@@ -65,6 +65,21 @@ npm run seed
 npm run dev
 ```
 
+## backups de seguridad
+
+# PARA LA CRACION DEL BACKUP 
+Hacerlo dentro de la carpeta huellitas y abrir su cmd ejecuta esto :
+pg_dump --format=custom --no-owner --no-acl -h localhost -p 5432 -U postgres -d proyectohs -f backups\huellitas_manual.dump
+
+Despues de ejecutar la migracion  proceda usar estos comandos en el cmd de huellitas 
+
+psql -h localhost -U postgres -d proyectohs -c "SELECT count(*) FROM usuario"
+
+pg_restore --list backups\huellitas_manual.dump.
+
+
+.
+
 La API de desarrollo normalmente queda en `http://localhost:3000`; `/health` indica disponibilidad de API y conexión a la base. Antes de `npm run migrate` contra una base existente, revisa su estado y conserva un respaldo adecuado.
 
 ### 3. Frontend

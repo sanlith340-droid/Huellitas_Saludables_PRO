@@ -1,4 +1,4 @@
-# Huellitas Saludables
+# Huellitas Saludables v2
 
 Sistema web para la gestión de una veterinaria: registro de mascotas, citas según disponibilidad, agenda de especialistas e historias clínicas con acceso diferenciado por rol.
 
